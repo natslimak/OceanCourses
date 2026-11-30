@@ -11,20 +11,13 @@ g = 9.81                          # gravity [m/s2]
 rng = np.random.default_rng(1)    # random generator, fixed seed for repeatable results
 
 # ----------------------------------------------------------------- INPUT
-Hs    = 2.10     # mean significant wave height [m] (Ex. 3, Hs^L)
-#FIXME
-Tm    = 3.95     # mean wave period [s] (Ex. 4, Tz = Tp/1.29)
-#FIXME
-Dn50  = 0.92     # armour nominal diameter [m] (Ex. 4, HMA 1000-3000)
-#FIXME
+Hs    = 2.54     # mean significant wave height [m] (Ex. 3 design Hs, 225-yr return period)
+Tm    = 4.51     # mean wave period [s] (Tz = Tp/1.29, Tp = 4.28 Hs^0.33 = 5.82 s)
+Dn50  = 1.21     # armour nominal diameter [m] (Ex. 4, HMA 3000-6000)
 rho_s = 2.65     # rock density [t/m3] (Ex. 4)
-#FIXME
 cota  = 1.5      # slope (Ex. 4)
-#FIXME
 P     = 0.4      # notional permeability (Ex. 4)
-#FIXME
-N     = 2733     # number of waves, 3*3600/Tz (Ex. 4)
-#FIXME
+N     = 2393     # number of waves, 3*3600/Tz
 rho_w = 1.025    # sea water density [t/m3]
 a, b  = 6.2, 0.18   # van der Meer plunging: coefficient a, exponent b on P
 
@@ -54,12 +47,12 @@ for sd_Hs in sd_Hs_list:
     plt.semilogy(S_sorted, P_exc, lw=2.5, label=f"$\\sigma_{{Hs}}$ = {sd_Hs*100:.0f} %")
 
     print(f"sd(Hs) = {sd_Hs*100:.0f} %:  " +
-          ",  ".join(f"P(S>{s}) = {np.mean(S > s)*100:.2f} %" for s in S_check))
+          ",  ".join(f"P(S>{s}) = {np.mean(S > s)*100:.3f} %" for s in S_check))
 
 for s in S_check:
     plt.axvline(s, color="gray", ls=":", lw=1)
 plt.xlim(0, 15)
-plt.ylim(1e-4, 1)
+plt.ylim(1e-6, 1)
 plt.xlabel("Damage S [-]")
 plt.ylabel("Probability of exceedance [-]")
 plt.title("Monte Carlo simulation of armour damage")
@@ -85,7 +78,7 @@ for i, ni in enumerate(n_list):
 
 plt.figure(figsize=(12, 8))
 for j, s in enumerate(S_check):
-    plt.semilogx(n_list, P_n[:, j]*100, "o-", lw=2, label=f"S > {s}")
+    plt.loglog(n_list, P_n[:, j]*100, "o-", lw=2, label=f"S > {s}")
 plt.xlabel("Number of simulated points n [-]")
 plt.ylabel("Probability of exceedance [%]")
 plt.title("Sensitivity to n ($\\sigma_{Hs}$ = 10 %)")

@@ -4,21 +4,17 @@ from scipy.optimize import brentq
 from scipy.special import gamma, gammainc, gammaincc
 
 g = 9.81
+plt.rcParams.update({"font.size": 24})
 
 # ------------------------------------------------------------------ Results from Exercise 3
 # GPD: H(T) = u + sigma/xi*((lam*T)**xi - 1)
-u      = 1.0     # POT threshold [m]
-#FIXME
-xi     = -0.134  # GPD shape
-#FIXME
-sigma  = 0.259   # GPD scale [m]
-#FIXME
-lam    = 10.9    # POT events per year [1/yr]
-#FIXME
-Ndata  = 109     # number of POT events used in the fit
-#FIXME
-aTp, bTp = 4.08, 0.300   # Tp = aTp * Hs**bTp
-#FIXME
+# Ex3 writes it as H = u + sigma/xi*(1 - (lam*T)**-xi), i.e. opposite sign of xi -> xi = -0.0177 here
+u      = 1.255   # POT threshold [m] (A3_breakwaters.py)
+xi     = -0.0177 # GPD shape (least squares, Ex3 xi = 0.0177)
+sigma  = 0.2052  # GPD scale [m] (least squares)
+lam    = 3.398   # POT events per year [1/yr] (34 peaks / 10.005 yr)
+Ndata  = 34      # number of POT events used in the fit
+aTp, bTp = 4.28, 0.33    # Tp = aTp * Hs**bTp
 
 # ----------------------------------------------------------------- INPUT
 L     = 50       # lifetime [yr]
@@ -137,6 +133,22 @@ c1, c2, c3 = D15f/D85c, D50f/D50c, D15f/D15c
 ok = c1 <= 4 and c2 <= 7 and c3 <= 7
 print(f"Filter/core: D15f/D85c = {c1:.2f} (<=4), D50f/D50c = {c2:.2f} (<=7), "
       f"D15f/D15c = {c3:.2f} (<=7) -> {'OK' if ok else 'NOT OK'}")
+
+# Standard grading fails -> non-standard grading: D50f between armour (lower) and core (upper) limits
+if not ok:
+    D50f_lo = max(D50f_min, 1.3*D15f_min, D85f_min/1.3)       # from armour criteria
+    D50f_hi = min(1.3*7*D15c, 7*D50c, 4*D85c/1.3)             # from core criteria
+    print(f"Non-standard filter: D50 range {D50f_lo:.3f} - {D50f_hi:.3f} m")
+    if D50f_lo > D50f_hi:
+        print("WARNING: no single filter fits - a second filter layer is needed")
+    fil = "non-standard"
+    D50f = 0.5*(D50f_lo + D50f_hi)                            # middle of the range
+    D15f, D85f = D50f/1.3, D50f*1.3
+    Dn50f = 0.84*D50f
+    c1, c2, c3 = D15f/D85c, D50f/D50c, D15f/D15c
+    print(f"Filter non-standard: D15/D50/D85 = {D15f:.3f}/{D50f:.3f}/{D85f:.3f} m, "
+          f"M50 = {rho_s*1000*Dn50f**3:.0f} kg")
+    print(f"Filter/core: D15f/D85c = {c1:.2f}, D50f/D50c = {c2:.2f}, D15f/D15c = {c3:.2f}")
 tf = max(0.5, 2*D50f)
 print(f"t_filter = {tf:.2f} m")
 
@@ -186,26 +198,41 @@ t2 = ta + tf
 C_front = front[:3] + [(xf(z_bc, t2), z_bc)] if core_berm else [(xf(zs, t2), zs)]
 C_out = C_front + [(xf(z_crest - t2, t2), z_crest - t2), (xr(z_crest - t2, t2), z_crest - t2),
                    (xr(z_rc, t2), z_rc)] + rear[2:]
+T_out = [(x_ff, z_low), (x_fb, z_bf), (xf(z_bf, ta), z_bf), (xf(z_low, ta), z_low)]   # toe berm
 
-fig, ax = plt.subplots(figsize=(14, 5))
+fig, ax = plt.subplots(figsize=(20, 10))
 for poly, col, lab in [(S_out, "dimgray", f"Armour {arm[0]} (Dn50 = {Dn50a:.2f} m)"),
-                       (F_out, "darkgray", f"Filter {fil} (t = {tf:.2f} m), toe {toe}"),
+                       (F_out, "darkgray", f"Filter {fil} (t = {tf:.2f} m)"),
+                       (T_out, "lightsteelblue", f"Toe berm {toe}"),
                        (C_out, "wheat", "Core 25-250 mm")]:
     ax.fill(*zip(*poly), color=col, ec="k", lw=0.8, label=lab)
 xmin, xmax = S_out[0][0] - 3, S_out[-1][0] + 3
 for z, ls, lab in [(HW, "--", "HW +1.2"), (0, "-", "MSL"), (LW, ":", "LW -1.0")]:
     ax.plot([xmin, xmax], [z, z], "b", ls=ls, lw=0.8)
-    ax.text(xmin, z + 0.1, lab, color="b", fontsize=8)
+    ax.text(xmin, z + 0.1, lab, color="b")
 ax.plot([xmin, xmax], [zs, zs], "k", lw=1.5)
 for z in [z_crest, z_bf, z_rf, z_rc] + ([z_bc] if core_berm else []):
-    ax.text(xmax, z, f"{z:+.2f}", fontsize=8, va="center")
+    ax.text(xmax + 0.5, z, f"{z:+.2f}", va="center")
+
+# dimension lines: toe berm, crest, rear filter berm, rear core berm (x1, x2, level of points)
+zd = z_crest + 1.5
+x_rcs = x_rfe + a*(z_rf - z_rc)
+pts = [(x_fb, z_bf), (xf(z_bf, 0), z_bf), (xf(z_crest, 0), z_crest), (xr(z_crest, 0), z_crest),
+       (xr(z_rf, 0), z_rf), (x_rfe, z_rf), (x_rcs, z_rc), (x_rce, z_rc)]
+for x, z in pts:
+    ax.plot([x, x], [z + 0.2, zd + 0.1], "k", lw=0.8)
+for (x1, _), (x2, _) in zip(pts[:-1], pts[1:]):
+    ax.annotate("", xy=(x1, zd), xytext=(x2, zd), arrowprops=dict(arrowstyle="<->", lw=1))
+    ax.text(0.5*(x1 + x2), zd + 0.2, f"{x2 - x1:.2f}", ha="center", va="bottom",
+            fontsize=plt.rcParams["font.size"] - 2)
+
 ax.set_aspect("equal")
-ax.set_xlim(xmin, xmax + 2)
-ax.set_ylim(zs - 1, z_crest + 3)
+ax.set_xlim(xmin, xmax + 5)
+ax.set_ylim(zs - 1, z_crest + 4)
 ax.set_xlabel("x [m]  (sea side left)")
 ax.set_ylabel("Level rel. MSL [m]")
-ax.set_title(f"Detached rubble mound breakwater, cot a = {cota}, B = {Bc:.2f} m")
-ax.legend(loc="upper left", fontsize=8)
+ax.set_title(f"Detached rubble mound breakwater, cot a = {cota} (dimensions in m)")
+ax.legend(loc="upper center", bbox_to_anchor=(0.5, -0.2), ncol=2, frameon=False)
 plt.tight_layout()
-plt.savefig("breakwater_section.png", dpi=150)
+plt.savefig("breakwater_section.png", dpi=150, bbox_inches="tight", pad_inches=0.1)
 plt.show()

@@ -33,14 +33,17 @@ C2 = -0.00005 * beta**2 - 0.0093 * beta + 0.0879
 theta = np.linspace(beta, beta+180, 1000)           # range of orientations to evaluate
 target_length = 990                                # required Rfirst + Rlast [m]
 
-# The radius equation can be evaluated for each candidate R0 until the
-# endpoint sum is closest to the target length.
+
 radius_factor = C0 + C1 * (beta / theta) + C2 * (beta / theta)**2
-R0_guesses = np.arange(500, 990.001, 0.01)
-endpoint_sums = R0_guesses * (radius_factor[0] + radius_factor[-1])
-best_index = np.argmin(np.abs(endpoint_sums - target_length))
-R0 = R0_guesses[best_index]
-Rs = R0 * radius_factor
+
+# Geometrical control line R0
+R0 = target_length * radius_factor[0] / (
+    radius_factor[0] + radius_factor[-1]
+)
+
+# Normalised parabolic relationship
+Rs = R0 * radius_factor / radius_factor[0]
+
 
 endpoint_sum = Rs[0] + Rs[-1]
 print(f"Selected R0: {R0:.2f} m")
@@ -74,12 +77,18 @@ polar_ax.grid(True, alpha=0.3)
 polar_ax.legend(loc="upper right", bbox_to_anchor=(1.25, 1.12))
 polar_fig.tight_layout()
 
-# Convert the polar coordinates to Cartesian coordinates.
-theta_rad = np.deg2rad(theta)
-x = Rs * np.sin(theta_rad)
-y = Rs * np.cos(theta_rad)
-parabola_area = 0.5 * np.trapezoid(Rs**2, theta_rad)
 
+# Convert polar coordinates to Cartesian coordinates
+theta_rad = np.deg2rad(theta)
+
+# Correct for the geographical orientation of the wave crests
+wave_crest_angle = (null_net_orientation + 90) % 360
+theta_global_rad = np.deg2rad(theta + wave_crest_angle)
+
+x = Rs * np.sin(theta_global_rad)
+y = Rs * np.cos(theta_global_rad)
+
+parabola_area = 0.5 * np.trapezoid(Rs**2, theta_rad)
 
 
 
@@ -153,7 +162,7 @@ ax.plot(
 )
 
 # Plot the radius from the fixed point to the beginning of the shoreline.
-R0_selected = Rs[0]
+R0_selected = R0
 ax.plot(
     [0, x[0]],
     [0, y[0]],
@@ -259,7 +268,7 @@ plt.show()
 # =================================================================
 # 2. Distance from shoreline perpendicular line to the green line
 # =================================================================
-distance = np.linalg.norm(shoreline_start[0] - line_start[0])
+distance = np.linalg.norm(shoreline_start - line_start)
 print(f"Distance from shoreline start to line start: {distance:.2f} m")
 
 
